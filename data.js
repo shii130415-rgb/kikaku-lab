@@ -1,0 +1,406 @@
+"use strict";
+
+/* =========================================================
+ * 企画パターンライブラリ
+ *  - keywords: タイトルから企画を自動判定する正規表現（日本語＋英語）
+ *  - easiness: 真似しやすさ 3=すぐ真似できる / 2=少し準備が必要 / 1=上級者向け・長期戦
+ *  - titles / thumbs: 生成テンプレート（{game} {thing} {item} {action} {n} {days} {hours} {money} {rank} {pct} が変数）
+ * ========================================================= */
+const KIKAKU_PATTERNS = [
+  {
+    id: "shibari", emoji: "⛓️", name: "縛りプレイ", en: "Restriction / No-Hit Challenge",
+    desc: "特定の武器・アイテム・行動を禁止してクリアを目指す王道企画。ルールが一目で分かり、結果が気になるので強い。",
+    easiness: 3, needs: "いつものゲーム＋ルール設定だけ",
+    keywords: [/縛り|禁止|封印|使わない|なしで|低レベル|レベル1|Lv\.?1/i, /no\s?(armor|weapon|damage|hit|heal)|without (using|buying)|level 1 challenge/i],
+    titles: [
+      "【縛りプレイ】{game}、{thing}禁止でクリアできるのか！？",
+      "【{game}】{thing}縛りが想像の100倍地獄だったwww",
+      "{game}を一度も{action}せずにクリアする男",
+      "【鬼畜】{game}最弱装備＆{thing}禁止チャレンジ",
+      "レベル1のまま{game}のラスボスに挑んだ結果…",
+    ],
+    thumbs: ["{thing}禁止", "縛りプレイ地獄", "Lv.1でラスボス", "{thing}なしクリア", "鬼畜縛り"],
+    enExample: "Beating Elden Ring With NO Armor (Level 1 Challenge)",
+  },
+  {
+    id: "onlyx", emoji: "1️⃣", name: "〇〇だけでクリア", en: "Only-One-Item Challenge",
+    desc: "「最弱の武器だけ」「1種類のブロックだけ」など、使えるものを1つに限定。海外でも超定番の伸び企画。",
+    easiness: 3, needs: "いつものゲーム＋ルール設定だけ",
+    keywords: [/だけで(クリア|攻略|勝|生き)|のみで|オンリー/i, /only (a |an |one |using )?\w+|with only|one block/i],
+    titles: [
+      "【{game}】{item}だけでクリアできるのか検証してみた",
+      "{game}を{item}のみで攻略する狂気の企画",
+      "【検証】{item}だけで{game}の最強ボスに勝てる説",
+      "{game}、{item}オンリーでどこまで行けるのか",
+      "全部{item}で{game}クリアを目指す #1",
+    ],
+    thumbs: ["{item}だけ", "{item}オンリー", "まさかの武器で", "1種類縛り"],
+    enExample: "Can You Beat Pokémon With Only a Magikarp?",
+  },
+  {
+    id: "hundreddays", emoji: "📅", name: "100日チャレンジ", en: "100 Days Challenge",
+    desc: "「100日間サバイバル」「○日でランカーになる」など長期挑戦の記録。総集編が爆発的に伸びやすい。",
+    easiness: 1, needs: "長期間の撮影を続ける根気",
+    keywords: [/100日|\d+日間|日目|\d+日チャレンジ/, /100 days|\bday \d+\b|i (spent|survived) \d+ days/i],
+    titles: [
+      "【{game}】{days}日間サバイバル生活した結果…",
+      "{game}の世界で{days}日間生き延びる #1",
+      "【{days}日チャレンジ】毎日{game}を{n}時間やり続けたら人はどうなるのか",
+      "{game}ど素人が{days}日でランカーになれるのか【前編】",
+      "【総集編】{game}{days}日間の記録、全部見せます",
+    ],
+    thumbs: ["{days}日後…", "{days}日間生活", "毎日{game}", "運命の最終日"],
+    enExample: "I Survived 100 Days in Hardcore Minecraft",
+  },
+  {
+    id: "kensho", emoji: "🔬", name: "検証・〇〇説", en: "Myth Busting / Testing",
+    desc: "「〜って本当？」「〜説」を実際に試す。1本のネタが小さくても数で勝負でき、シリーズ化しやすい。",
+    easiness: 3, needs: "ネタ集め（コメント欄やSNSから拾える）",
+    keywords: [/検証|試してみた|説(www|w)?$|って本当|やってみた結果/, /i tested|myth|can you beat|what happens (if|when)|experiment/i],
+    titles: [
+      "【検証】{game}の{thing}って本当に意味あるの？",
+      "{game}で{n}個の都市伝説を全部試してみた",
+      "【{game}】{thing}最強説、ガチで検証したら衝撃の結果に",
+      "もし{game}で{action}し続けたらどうなるのか検証",
+      "【検証】{pct}が知らない{game}の仕様、全部暴きます",
+    ],
+    thumbs: ["全部検証した", "衝撃の結果", "ガチ検証", "〇〇説は本当?"],
+    enExample: "I Tested 50 Viral Minecraft Myths",
+  },
+  {
+    id: "rta", emoji: "⏱️", name: "RTA・タイムアタック", en: "Speedrun",
+    desc: "最速クリアへの挑戦や世界記録の解説。ガチ勢向けだが「解説動画」なら腕がなくても作れる。",
+    easiness: 1, needs: "やり込み or 解説力",
+    keywords: [/RTA|タイムアタック|スピードラン|世界記録|最速クリア/i, /speedrun|world record|\bwr\b|fastest/i],
+    titles: [
+      "【RTA】{game}最速クリアに挑戦したら世界が見えた",
+      "{game}RTA走者の動きがヤバすぎるので解説します",
+      "【検証】{game}を初心者がRTAしたら何時間かかるのか",
+      "世界記録まであと{n}秒。{game}RTAの沼にハマった男",
+      "【{game}】自己ベスト更新するまで終われません",
+    ],
+    thumbs: ["最速クリア", "世界記録まで{n}秒", "RTA沼", "人類最速"],
+    enExample: "Minecraft World Record Speedrun Explained",
+  },
+  {
+    id: "ranking", emoji: "🏆", name: "ランキング・TOP10", en: "Top 10 / Tier List",
+    desc: "最強キャラ・武器ランキングやティア表。ゲームの腕が不要で編集だけで作れる、最も真似しやすい型のひとつ。",
+    easiness: 3, needs: "編集と下調べのみ（プレイ実力不要）",
+    keywords: [/ランキング|TOP\s?\d+|トップ\d+|ティア|tier|\d+選/i, /top \d+|tier list|ranking|best \d+/i],
+    titles: [
+      "【{game}】ガチで強いキャラランキングTOP{n}【最新版】",
+      "{game}の神アプデ＆クソアプデランキングTOP{n}",
+      "【ティア表】{game}最強武器ランキング、本気で作ってみた",
+      "{game}で絶対やってはいけないことTOP{n}",
+      "【{game}】歴代神イベントランキングTOP{n}",
+    ],
+    thumbs: ["最強TOP{n}", "ガチランキング", "最新ティア表", "1位は意外なアイツ"],
+    enExample: "Top 10 BROKEN Weapons After the New Update",
+  },
+  {
+    id: "vs", emoji: "⚔️", name: "対決・vs企画", en: "1v1 / Versus",
+    desc: "友達・視聴者・プロとの対決。「勝つのはどっち？」の構図はサムネが作りやすく、結果が気になって最後まで見られる。",
+    easiness: 2, needs: "対戦相手（友達・リスナー）",
+    keywords: [/対決|バトル|勝負|大会|頂上決戦/, /\bvs\.?\b|1v1|versus|battle/i],
+    titles: [
+      "【{game}】ガチ勢vs初心者{n}人、勝つのはどっち？",
+      "友達と{game}で本気の勝負したら友情崩壊したwww",
+      "【1v1】{game}で負けた方が罰ゲームな件",
+      "{game}最強決定戦！視聴者代表と対決してみた",
+      "プロに{game}で挑んだら手も足も出なかったwww",
+    ],
+    thumbs: ["ガチ対決", "友情崩壊", "負けたら罰ゲーム", "最強決定戦"],
+    enExample: "1v1ing My Viewers Until I Lose",
+  },
+  {
+    id: "shoken", emoji: "🌱", name: "初見プレイ", en: "First Playthrough (Blind)",
+    desc: "話題作・名作を予備知識ゼロでプレイ。リアクションが命。新作発売タイミングに合わせると伸びやすい。",
+    easiness: 3, needs: "未プレイの話題作＋リアクション",
+    keywords: [/初見|初プレイ|はじめて(の|プレイ)|ネタバレ(なし|回避)/, /first time playing|blind playthrough/i],
+    titles: [
+      "【初見】神ゲーと噂の『{game}』を予備知識ゼロでプレイ #1",
+      "{game}初見プレイで号泣した男",
+      "【初見実況】{game}、想像の{n}倍おもしろいんだがwww",
+      "ネタバレ完全回避で{game}をクリアする #1",
+      "【{game}】発売日に初見で遊んだら寝れなくなった",
+    ],
+    thumbs: ["初見プレイ", "予備知識ゼロ", "号泣実況", "神ゲー発見"],
+    enExample: "Playing Undertale for the FIRST Time (Blind)",
+  },
+  {
+    id: "smurf", emoji: "🥸", name: "ガチ勢が初心者のフリ", en: "Pro Pretends to be a Noob",
+    desc: "上手い人が初心者を装って最後に本気を出す。海外（Fortnite等）で大流行した型。ギャップが快感になる。",
+    easiness: 2, needs: "そこそこの実力（または上手い友達）",
+    keywords: [/初心者のフリ|ガチ勢が|プロが.*(フリ|潜入)|なりすまし/, /pretended to be|smurf(ing)?|pro pretends/i],
+    titles: [
+      "ガチ勢が初心者のフリして{game}のランクマに潜った結果www",
+      "【{game}】プロが無言で野良に潜入したらバレるのか？",
+      "初心者を装って最後に本気出すドッキリ【{game}】",
+      "{rank}が初期装備で{game}やったら気づかれる説",
+      "【検証】{game}ガチ勢は動きだけで仲間にバレるのか",
+    ],
+    thumbs: ["初心者のフリ", "正体バレ!?", "実は{rank}", "無双ドッキリ"],
+    enExample: "I Pretended to be a NOOB in Fortnite, Then Destroyed Them",
+  },
+  {
+    id: "gacha", emoji: "🎰", name: "ガチャ・課金企画", en: "Gacha / Spending Challenge",
+    desc: "「○万円分回したら」「天井チャレンジ」。金額がそのままサムネの強さになる。爆死も神引きもどちらもオイシイ。",
+    easiness: 3, needs: "課金資金（金額＝企画の派手さ）",
+    keywords: [/ガチャ|開封|課金|天井|[0-9０-９]+万円分|引いてみた/, /gacha|pack opening|i spent \$\d+|whale/i],
+    titles: [
+      "【{game}】{money}分ガチャぶん回したら神引きしたwww",
+      "天井まで回す覚悟で{game}の新ガチャに挑んだ結果…",
+      "【閲覧注意】{game}に課金しすぎた男の末路",
+      "無課金vs{money}課金、{game}でどれだけ差がつくのか",
+      "【{game}】新キャラ出るまでガチャやめられない配信",
+    ],
+    thumbs: ["{money}課金", "神引きor爆死", "天井チャレンジ", "課金の末路"],
+    enExample: "I Spent $1,000 on Genshin Gacha (Big Mistake)",
+  },
+  {
+    id: "update", emoji: "🆕", name: "アプデ・新情報 最速解説", en: "Update / Patch Breakdown",
+    desc: "新アプデ・新キャラの性能を最速で解説。スピード勝負だが検索流入が強く、固定ファンが付きやすい。",
+    easiness: 3, needs: "アプデ当日に動ける速さ",
+    keywords: [/アプデ|アップデート|新キャラ|新情報|速報|最速|性能解説/, /new update|patch notes|after the (new )?update|leaked?/i],
+    titles: [
+      "【最速】{game}の新アプデがヤバすぎるので解説します",
+      "{game}新キャラの性能、ガチで環境破壊レベルな件",
+      "【{game}】今回のアプデで人生変わった人、集合",
+      "新アプデの強すぎ要素TOP{n}【{game}】",
+      "【速報】{game}最新情報まとめ、これだけ見ればOK",
+    ],
+    thumbs: ["神アプデ", "環境破壊", "最速解説", "速報"],
+    enExample: "This New Update Changes EVERYTHING",
+  },
+  {
+    id: "guide", emoji: "📖", name: "攻略・解説", en: "Guide / How-To",
+    desc: "初心者講座・立ち回り解説。検索から長期間再生され続ける資産型。腕の言語化が得意なら最強。",
+    easiness: 3, needs: "知識の言語化（実力は中級でOK）",
+    keywords: [/攻略|解説|講座|立ち回り|コツ|使い方|完全ガイド/, /guide|how to|explained|tutorial|tips/i],
+    titles: [
+      "【{game}】初心者が最初にやるべきこと{n}選",
+      "上位{pct}だけが知ってる{game}の立ち回り解説",
+      "【完全攻略】{game}最難関ボス、誰でも勝てる方法",
+      "{game}が上手い人と下手な人の違い、全部言語化します",
+      "【{game}】脱・初心者講座！これだけで勝率が変わる",
+    ],
+    thumbs: ["完全攻略", "勝率UP講座", "知らないと損", "{n}選"],
+    enExample: "Tips the Pros Don't Want You to Know",
+  },
+  {
+    id: "secrets", emoji: "🕵️", name: "裏技・小ネタ・都市伝説", en: "Secrets / Easter Eggs",
+    desc: "「9割が知らない」系。知識欲をくすぐる型で、ゲーム実力ゼロでも作れてシリーズ化も簡単。",
+    easiness: 3, needs: "ネタの下調べ（wiki・海外動画から発掘）",
+    keywords: [/裏技|小ネタ|都市伝説|隠し要素|知らない|秘密|バグ技/, /secrets|hidden|easter egg|you missed|glitch/i],
+    titles: [
+      "【{game}】{pct}が知らない裏技・小ネタ{n}選",
+      "{game}の怖すぎる都市伝説、全部調べてみた",
+      "【衝撃】{game}に隠された開発者の遊び心{n}連発",
+      "知ったら絶対試したくなる{game}の小ネタ集",
+      "【{game}】公式が隠してる(?)激ヤバ仕様まとめ",
+    ],
+    thumbs: ["{pct}が知らない", "裏技{n}選", "隠し要素", "都市伝説"],
+    enExample: "Hidden Secrets You Missed in Zelda",
+  },
+  {
+    id: "endurance", emoji: "🔥", name: "耐久・終われま線", en: "Endurance / Until-I-Win",
+    desc: "「1位取るまで終われない」「24時間耐久」。ライブ感と狂気がウケる。配信の切り抜きにも使える二度オイシイ型。",
+    easiness: 2, needs: "体力と時間（1日潰す覚悟）",
+    keywords: [/耐久|まで終われ|まで帰れ|まで寝れ|\d+時間ぶっ通し|ぶっ通し/, /until i (win|lose|die)|24 hours straight|marathon/i],
+    titles: [
+      "【耐久】{game}で1位取るまで終われない配信",
+      "{game}を{hours}時間ぶっ通しでやったら人はこうなる",
+      "【{game}】勝率{n}%超えるまで寝れません",
+      "全クリするまで帰れま線【{game}】",
+      "【地獄】{game}の最難関チャレンジ、成功するまで終われません",
+    ],
+    thumbs: ["終われま線", "{hours}時間耐久", "寝れません", "地獄企画"],
+    enExample: "Playing Until I Hit #1 (No Sleep)",
+  },
+  {
+    id: "participation", emoji: "👥", name: "視聴者参加型", en: "Viewer Participation",
+    desc: "視聴者と一緒に遊ぶ・対決する。ファンの結束が強くなりコメントも伸びる。少人数でも成立する。",
+    easiness: 2, needs: "ある程度のリスナー（10人でもOK）",
+    keywords: [/視聴者|参加型|リスナー|\d+人と/, /\d+ players|viewers|subscribers? (battle|vs)|simulate civilization/i],
+    titles: [
+      "視聴者{n}人と{game}で大乱闘したらカオスすぎたwww",
+      "【参加型】{game}でリスナーと本気の鬼ごっこ",
+      "視聴者が作った{game}のステージが鬼畜すぎた件",
+      "{game}で視聴者{n}人vs俺1人、勝てるのか？",
+      "【{game}】リスナー参加型大会、優勝者に{money}分プレゼント",
+    ],
+    thumbs: ["視聴者{n}人と", "大乱闘", "1 vs {n}", "参加型"],
+    enExample: "100 Players Simulate Civilization in Minecraft",
+  },
+  {
+    id: "mod", emoji: "🔧", name: "MOD・改造", en: "Mods / Custom Content",
+    desc: "MODでゲームをカオス化。画面映えが抜群でサムネが強い。PC版が必要だがネタは無限。",
+    easiness: 2, needs: "PC版ゲーム＋MOD導入の知識",
+    keywords: [/MOD|モッド|魔改造|改造|カスタムマップ/i, /\bmod(s|ded)?\b|custom map|cursed/i],
+    titles: [
+      "【{game}】ヤバすぎるMOD入れたら別ゲーになったwww",
+      "{game}の重力を{n}倍にしたら世界が崩壊した",
+      "【カオス】{game}に全部盛りMODを入れた結果…",
+      "{game}を魔改造して友達に渡してみたwww",
+      "【{game}】伝説のクソMOD、実際に遊んでみた",
+    ],
+    thumbs: ["魔改造", "カオスMOD", "別ゲー化", "世界崩壊"],
+    enExample: "We Broke Minecraft with Cursed Mods",
+  },
+  {
+    id: "prank", emoji: "🎭", name: "ドッキリ・茶番", en: "Prank / Trolling",
+    desc: "友達へのイタズラやネタ企画。リアクションが全て。仲の良さが伝わるチャンネルは強い。",
+    easiness: 2, needs: "一緒に遊べる友達",
+    keywords: [/ドッキリ|イタズラ|仕掛けて|茶番|凸って/, /prank|troll(ing|ed)?|rage quit/i],
+    titles: [
+      "{game}で友達にバレないようにイタズラし続けたwww",
+      "【ドッキリ】{game}のデータが消えたフリしたら友達が神だった",
+      "{game}ガチ勢の配信に素人のフリして凸ってみた",
+      "【{game}】友達の家（拠点）を勝手に改築するドッキリwww",
+      "寝てる間に{game}のワールドを別ゲーにしてみたwww",
+    ],
+    thumbs: ["ドッキリ大成功", "バレるまで", "まさかの反応", "神回確定"],
+    enExample: "Making My Friend RAGE QUIT with Hidden Pranks",
+  },
+  {
+    id: "retro", emoji: "🕹️", name: "レトロ・思い出", en: "Retro / Nostalgia",
+    desc: "懐かしの名作を振り返る。共感型コメントが集まりやすく、世代を狙い撃ちできる。実力不要。",
+    easiness: 3, needs: "昔遊んだゲーム＋思い出語り",
+    keywords: [/懐かし|レトロ|思い出|当時|平成|\d+年ぶり/, /retro|nostalgia|childhood|classic game/i],
+    titles: [
+      "【懐かし】{game}を{n}年ぶりにやったら涙が止まらなかった",
+      "平成キッズ歓喜！{game}の思い出を全部語る",
+      "【{game}】当時は気づかなかった神要素{n}選",
+      "大人になってから{game}をやると見える世界が違う件",
+      "【レトロ】今の小学生に{game}をやらせてみた結果",
+    ],
+    thumbs: ["{n}年ぶり", "懐かしすぎ", "平成キッズ集合", "思い出補正?"],
+    enExample: "Playing My Childhood Game 20 Years Later",
+  },
+  {
+    id: "ai", emoji: "🤖", name: "AI系企画", en: "AI Plays / AI Challenge",
+    desc: "AIにプレイさせる・AIの指示通りに遊ぶ。今まさに伸びてるトレンド型。新しさだけで見てもらえる。",
+    easiness: 2, needs: "AIツール（ChatGPT等）を触れること",
+    keywords: [/AIに|AIが|人工知能|ChatGPT/i, /\bai\b|chatgpt|neural network/i],
+    titles: [
+      "AIに{game}をプレイさせたら人類を超えたwww",
+      "【{game}】ChatGPTの言う通りにプレイしたら勝てるのか？",
+      "AIが考えた{game}の戦法がヤバすぎて公式に怒られそう",
+      "【検証】AI vs 人間、{game}で本気の勝負",
+      "AIに{game}の最強構成を聞いたら意外な答えが返ってきた",
+    ],
+    thumbs: ["AI vs 人間", "人類超え", "AIの本気", "全部AI任せ"],
+    enExample: "AI Learns to Play Mario (and Breaks the Game)",
+  },
+  {
+    id: "top1", emoji: "👑", name: "世界一・最強チャレンジ", en: "Road to #1",
+    desc: "ランキング1位や世界大会への挑戦記録。ストーリー性が最強だが、実力と時間が必要なガチ勢向け。",
+    easiness: 1, needs: "ガチの実力と継続力",
+    keywords: [/世界一|世界1位|日本一|最高ランク|頂点|成り上が/, /world'?s best|becoming the #?1|road to (rank|number) ?1/i],
+    titles: [
+      "【ガチ】{game}で世界1位を取るまでの全記録",
+      "{game}日本一の男、誕生の瞬間がこちら",
+      "【{game}】ランキング1位に挑戦し続けたら奇跡が起きた",
+      "底辺から{game}最高ランクまで成り上がる #1",
+      "【伝説】{game}世界大会に出たらこうなった",
+    ],
+    thumbs: ["世界1位", "日本一への道", "成り上がり", "伝説の試合"],
+    enExample: "Becoming the #1 Player in the World",
+  },
+];
+
+/* ===== テンプレート変数の中身 ===== */
+const FILLERS = {
+  thing:  ["回復アイテム", "武器", "防具", "ジャンプ", "ダッシュ", "課金", "ショップ", "セーブ", "盾", "レベル上げ"],
+  item:   ["木の剣", "初期装備", "素手", "最弱武器", "スコップ", "たいあたり"],
+  action: ["攻撃", "回復", "ジャンプ", "走ら", "セーブ", "買い物"],
+  n:      [3, 5, 7, 10, 15, 20, 30, 50],
+  days:   [7, 30, 50, 100, 365],
+  hours:  [12, 24, 48],
+  money:  ["1万円", "3万円", "5万円", "10万円", "30万円"],
+  rank:   ["世界1位", "日本一", "全国ランカー", "プロ"],
+  pct:    ["9割", "95%", "ほとんどの人"],
+};
+
+/* =========================================================
+ * サンプルデータ（架空）
+ * APIキー未設定のときの動作確認用。daysAgo: 何日前に公開されたか
+ * ========================================================= */
+const SAMPLE_VIDEOS_JP = [
+  { title: "【マイクラ】100日間ハードコアの世界で生き延びる #1", channel: "クラフト兄さん【サンプル】", views: 2850000, likes: 98000, daysAgo: 12, subs: 480000, durationSec: 1260 },
+  { title: "ガチ勢が初心者のフリしてランクマ潜った結果www【ヴァロラント】", channel: "FPS研究所【サンプル】", views: 1520000, likes: 71000, daysAgo: 5, subs: 350000, durationSec: 840 },
+  { title: "ポケモンを「たいあたり」だけでクリアする #3", channel: "縛りの人【サンプル】", views: 1180000, likes: 54000, daysAgo: 8, subs: 920000, durationSec: 1500 },
+  { title: "【ゼルダ】9割が知らない裏技・小ネタ20選", channel: "小ネタ調査隊【サンプル】", views: 1080000, likes: 39000, daysAgo: 9, subs: 260000, durationSec: 960 },
+  { title: "視聴者1000人と人狼したらカオスすぎたwww【マイクラ】", channel: "まったり配信部【サンプル】", views: 975000, likes: 45000, daysAgo: 6, subs: 410000, durationSec: 1140 },
+  { title: "【スプラ】0.1秒で分かる神プレイ #shorts", channel: "イカ瞬間集【サンプル】", views: 920000, likes: 62000, daysAgo: 2, subs: 45000, durationSec: 38 },
+  { title: "【検証】スプラのチャージャーって接近戦最強説www", channel: "ガチイカ検証局【サンプル】", views: 890000, likes: 41000, daysAgo: 4, subs: 180000, durationSec: 720 },
+  { title: "マリオカートで友達にチート級ドッキリ仕掛けてみたwww", channel: "わいわいゲームズ【サンプル】", views: 850000, likes: 47000, daysAgo: 7, subs: 530000, durationSec: 900 },
+  { title: "エルデンリング 防具なしレベル1でマレニア撃破RTA", channel: "魂の走者【サンプル】", views: 760000, likes: 38000, daysAgo: 10, subs: 150000, durationSec: 1320 },
+  { title: "【原神】10万円分ガチャ回したら神引きしたwww", channel: "ガチャ沼ちゃんねる【サンプル】", views: 720000, likes: 33000, daysAgo: 3, subs: 290000, durationSec: 780 },
+  { title: "【モンハン新作】アプデ最速解説！新武器の性能がヤバい", channel: "狩猟解説のプロ【サンプル】", views: 660000, likes: 29000, daysAgo: 2, subs: 240000, durationSec: 660 },
+  { title: "AIにマリオをプレイさせたら人類超えたwww", channel: "テックゲーマー【サンプル】", views: 620000, likes: 31000, daysAgo: 6, subs: 130000, durationSec: 1020 },
+  { title: "マイクラの裏技、9割が知らない説 #shorts", channel: "クラフト兄さん【サンプル】", views: 580000, likes: 41000, daysAgo: 3, subs: 480000, durationSec: 52 },
+  { title: "【荒野行動】課金禁止1ヶ月で猛者になれるのか", channel: "無課金の星【サンプル】", views: 540000, likes: 24000, daysAgo: 14, subs: 200000, durationSec: 1080 },
+  { title: "【ティア表】ポケモン対戦環境 最強ランキングTOP10", channel: "対戦考察ラボ【サンプル】", views: 470000, likes: 18000, daysAgo: 5, subs: 310000, durationSec: 870 },
+  { title: "【スマブラ】世界1位になるまで終われない配信 ハイライト", channel: "頂点を目指す男【サンプル】", views: 430000, likes: 22000, daysAgo: 11, subs: 95000, durationSec: 1440 },
+  { title: "初見プレイで号泣した…『アンダーテール』実況 #1", channel: "のんびり実況室【サンプル】", views: 380000, likes: 26000, daysAgo: 13, subs: 75000, durationSec: 1560 },
+  { title: "【ぼくなつ】夏休みが終わるまで帰れない24時間耐久", channel: "レトロ部屋【サンプル】", views: 350000, likes: 19000, daysAgo: 9, subs: 88000, durationSec: 1380 },
+];
+
+const SAMPLE_VIDEOS_EN = [
+  { title: "I Survived 100 Days in Hardcore Minecraft... Here's What Happened", channel: "BlockMaster (sample)", views: 8400000, likes: 320000, daysAgo: 11, subs: 2100000, durationSec: 1680 },
+  { title: "100 Players Simulate Civilization in Minecraft", channel: "EventCraft (sample)", views: 6700000, likes: 280000, daysAgo: 8, subs: 1500000, durationSec: 1440 },
+  { title: "I Pretended to be a NOOB in Fortnite, Then Destroyed Them", channel: "SneakyPro (sample)", views: 5100000, likes: 240000, daysAgo: 5, subs: 3200000, durationSec: 960 },
+  { title: "Minecraft, But I Can Only Use ONE Block", channel: "ChallengeKid (sample)", views: 4400000, likes: 210000, daysAgo: 7, subs: 1900000, durationSec: 1080 },
+  { title: "Beating Elden Ring With NO Armor (Level 1 Challenge)", channel: "SoulsGrinder (sample)", views: 3200000, likes: 150000, daysAgo: 12, subs: 880000, durationSec: 1820 },
+  { title: "He Did WHAT in Minecraft?! #shorts", channel: "ClipKing (sample)", views: 3100000, likes: 250000, daysAgo: 2, subs: 95000, durationSec: 31 },
+  { title: "Can You Beat Pokémon With Only a Magikarp?", channel: "MythicGamer (sample)", views: 2900000, likes: 140000, daysAgo: 9, subs: 760000, durationSec: 1260 },
+  { title: "I Tested 50 Viral Game Myths", channel: "MythLab (sample)", views: 2400000, likes: 110000, daysAgo: 6, subs: 540000, durationSec: 1140 },
+  { title: "I Spent $1000 on Genshin Gacha... (BIG MISTAKE)", channel: "GachaGoblin (sample)", views: 2200000, likes: 95000, daysAgo: 4, subs: 480000, durationSec: 840 },
+  { title: "AI Learns to Play Mario (and Breaks the Game)", channel: "NeuralPlays (sample)", views: 1900000, likes: 105000, daysAgo: 10, subs: 320000, durationSec: 1020 },
+  { title: "Top 10 BROKEN Weapons After the New Update", channel: "MetaWatch (sample)", views: 1800000, likes: 72000, daysAgo: 3, subs: 690000, durationSec: 780 },
+  { title: "Hidden Secrets You Missed in Zelda", channel: "LoreHunter (sample)", views: 1600000, likes: 81000, daysAgo: 13, subs: 450000, durationSec: 900 },
+  { title: "World Record Speedrun Explained", channel: "FrameByFrame (sample)", views: 1400000, likes: 88000, daysAgo: 15, subs: 380000, durationSec: 1500 },
+  { title: "1v1ing Viewers Until I Lose", channel: "ArenaKing (sample)", views: 1100000, likes: 52000, daysAgo: 6, subs: 290000, durationSec: 1320 },
+  { title: "We Made Friends Rage Quit with This Prank Mod", channel: "TrollSquad (sample)", views: 950000, likes: 49000, daysAgo: 8, subs: 210000, durationSec: 1020 },
+];
+
+/* ===== サムネ文字スタイル ===== */
+const THUMB_STYLES = [
+  { name: "黄文字 × 黒縁（王道）",   fill: "#ffe600", stroke: "#000000", shadow: true },
+  { name: "白文字 × 赤縁（煽り）",   fill: "#ffffff", stroke: "#d40000", shadow: true },
+  { name: "赤文字 × 白縁（衝撃）",   fill: "#ff2a2a", stroke: "#ffffff", shadow: true },
+  { name: "白文字 × 黒縁（シンプル）", fill: "#ffffff", stroke: "#000000", shadow: true },
+  { name: "水色文字 × 紺縁（ゲーム風）", fill: "#7df9ff", stroke: "#001a4d", shadow: true },
+  { name: "黒文字 × 黄縁（注意系）",  fill: "#111111", stroke: "#ffe600", shadow: false },
+];
+
+/* ===== サムネ背景プリセット ===== */
+const THUMB_BGS = [
+  { name: "レッド×ブラック（対決・衝撃）", colors: ["#3d0000", "#a31621", "#0d0d0d"] },
+  { name: "ブルー×パープル（ゲーム風）",   colors: ["#0f2027", "#2c5364", "#5b2c6f"] },
+  { name: "グリーン×ブラック（マイクラ系）", colors: ["#0b2e13", "#1e7d32", "#081c0e"] },
+  { name: "オレンジ×イエロー（楽しい系）", colors: ["#b34700", "#ff8c00", "#ffc400"] },
+  { name: "ピンク×パープル（ポップ）",     colors: ["#5f0a87", "#a4508b", "#e96d9e"] },
+  { name: "ブラック単色",                 colors: ["#101010", "#1c1c1c", "#0a0a0a"] },
+  { name: "ホワイト単色",                 colors: ["#ffffff", "#f0f0f0", "#e6e6e6"] },
+];
+
+/* =========================================================
+ * ゲーム別フィルター
+ *  - qJP/qEN/qKR: 地域に応じて search.list に投げるクエリ（その国の言語名で検索）
+ *  - match: ローカル絞り込み用（サンプル時や取得済みリストに適用）
+ * ========================================================= */
+const GAME_CHIPS = [
+  { label: "すべて",   qJP: null, qEN: null, qKR: null, match: null },
+  { label: "マイクラ", qJP: "マインクラフト OR マイクラ", qEN: "Minecraft",       qKR: "마인크래프트",   match: /マイクラ|マインクラフト|minecraft|마인크래프트/i },
+  { label: "スプラ",   qJP: "スプラトゥーン",             qEN: "Splatoon",        qKR: "스플래툰",       match: /スプラ|splatoon|스플래툰/i },
+  { label: "フォトナ", qJP: "フォートナイト",             qEN: "Fortnite",        qKR: "포트나이트",     match: /フォートナイト|フォトナ|fortnite|포트나이트/i },
+  { label: "ヴァロ",   qJP: "ヴァロラント",               qEN: "VALORANT",        qKR: "발로란트",       match: /ヴァロ|valorant|발로란트/i },
+  { label: "ポケモン", qJP: "ポケモン",                   qEN: "Pokemon",         qKR: "포켓몬",         match: /ポケモン|pok[eé]mon|포켓몬/i },
+  { label: "原神",     qJP: "原神",                       qEN: "Genshin Impact",  qKR: "원신",           match: /原神|genshin|원신/i },
+  { label: "モンハン", qJP: "モンハン",                   qEN: "Monster Hunter",  qKR: "몬스터 헌터",    match: /モンハン|monster hunter|몬스터/i },
+  { label: "スマブラ", qJP: "スマブラ",                   qEN: "Smash Bros",      qKR: "스매시브라더스", match: /スマブラ|smash bros|스매시/i },
+  { label: "ゼルダ",   qJP: "ゼルダ",                     qEN: "Zelda",           qKR: "젤다",           match: /ゼルダ|zelda|젤다/i },
+  { label: "エルデン", qJP: "エルデンリング",             qEN: "Elden Ring",      qKR: "엘든 링",        match: /エルデン|elden ring|엘든/i },
+];

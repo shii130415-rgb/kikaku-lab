@@ -1,0 +1,14 @@
+{
+  "name": "ゲーム実況 企画ラボ",
+  "short_name": "企画ラボ",
+  "description": "日本・海外で伸びてるゲーム動画を分析して、企画とサムネタイトルを量産",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#e6e9f4",
+  "theme_color": "#8b7cf8",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
