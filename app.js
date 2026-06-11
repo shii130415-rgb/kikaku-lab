@@ -58,7 +58,6 @@ const state = {
   mode: "sample",          // "sample" | "live" | "search"
   hotScores: {},
   ideas: [],
-  lastIdeaTitle: "",
 };
 
 const REGION_LABEL = { JP: "日本", US: "アメリカ", GB: "イギリス", KR: "韓国" };
@@ -475,7 +474,7 @@ function generateIdeas(append) {
     const title = fillTemplate(pick(p.titles), game);
     if (seen.has(title)) continue;
     seen.add(title);
-    fresh.push({ title, thumb: fillTemplate(pick(p.thumbs), game), p });
+    fresh.push({ title, p });
   }
 
   state.ideas = append ? [...fresh, ...state.ideas] : fresh;
@@ -495,11 +494,9 @@ function renderIdeas() {
         <span class="ieasiness">${easinessStars(idea.p.easiness)}</span>
       </div>
       <div class="ititle">${escapeHtml(idea.title)}</div>
-      <div class="ithumb-preview">${escapeHtml(idea.thumb)}</div>
       <div class="btn-row">
-        <button data-act="copy-title" data-i="${i}">📋 タイトル</button>
-        <button data-act="copy-thumb" data-i="${i}">📋 サムネ文字</button>
-        <button data-act="to-thumb" data-i="${i}" class="primary">🖼 サムネ作成へ</button>
+        <button data-act="copy-title" data-i="${i}">📋 タイトルをコピー</button>
+        <button data-act="to-thumb" data-i="${i}" class="primary">🖼 このサムネを生成</button>
       </div>
     </div>
   `).join("");
@@ -508,119 +505,96 @@ function renderIdeas() {
     btn.addEventListener("click", () => {
       const idea = state.ideas[+btn.dataset.i];
       if (btn.dataset.act === "copy-title") copyText(idea.title, btn);
-      else if (btn.dataset.act === "copy-thumb") copyText(idea.thumb, btn);
       else {
-        $("#thumbText").value = idea.thumb.replace(/、/g, "\n");
-        state.lastIdeaTitle = idea.title;
+        $("#thumbTitle").value = idea.title;
         switchTab("thumb");
-        drawThumb();
-        updateGptPrompt();
       }
     });
   });
 }
 
-/* ====== サムネ作成（Canvas） ====== */
-const tc = { styleIdx: 0, bgIdx: 0, img: null, size: 150, pos: 50 };
+/* ====== サムネ生成（参考サムネ＋ChatGPT） ====== */
 
-function drawThumb() {
-  const canvas = $("#thumbCanvas");
-  const x = canvas.getContext("2d");
-  const W = canvas.width, H = canvas.height;
-
-  if (tc.img) {
-    const r = Math.max(W / tc.img.width, H / tc.img.height);
-    const w = tc.img.width * r, h = tc.img.height * r;
-    x.drawImage(tc.img, (W - w) / 2, (H - h) / 2, w, h);
-    x.fillStyle = "rgba(0,0,0,0.25)";
-    x.fillRect(0, 0, W, H);
-  } else {
-    const bg = THUMB_BGS[tc.bgIdx];
-    const g = x.createLinearGradient(0, 0, W, H);
-    bg.colors.forEach((c, i) => g.addColorStop(i / (bg.colors.length - 1), c));
-    x.fillStyle = g;
-    x.fillRect(0, 0, W, H);
-  }
-
-  const st = THUMB_STYLES[tc.styleIdx];
-  const lines = $("#thumbText").value.split("\n").filter(l => l.trim().length);
-  x.font = `900 ${tc.size}px 'Yu Gothic','Hiragino Kaku Gothic StdN','Meiryo','Arial Black',sans-serif`;
-  x.textAlign = "center";
-  x.textBaseline = "middle";
-  x.lineJoin = "round";
-  x.lineWidth = Math.max(8, tc.size * 0.16);
-
-  const lh = tc.size * 1.15;
-  const cy = H * (tc.pos / 100);
-  const startY = cy - ((lines.length - 1) * lh) / 2;
-
-  lines.forEach((line, i) => {
-    const y = startY + i * lh;
-    if (st.shadow) {
-      x.shadowColor = "rgba(0,0,0,0.55)";
-      x.shadowBlur = 24;
-      x.shadowOffsetY = 10;
-    }
-    x.strokeStyle = st.stroke;
-    x.strokeText(line, W / 2, y);
-    x.shadowColor = "transparent";
-    x.shadowBlur = 0;
-    x.shadowOffsetY = 0;
-    x.fillStyle = st.fill;
-    x.fillText(line, W / 2, y);
-  });
+/* タイトルから企画タイプを判定（最初にマッチしたもの） */
+function thumbPattern() {
+  const pats = detectPatterns($("#thumbTitle").value);
+  return pats[0] || null;
 }
 
-/* ====== ChatGPT連携 ====== */
-function updateGptPrompt() {
-  const text = $("#thumbText").value.trim().replace(/\n/g, " ");
-  const game = ($("#gameInput")?.value || "").trim() || "ゲーム";
-  const title = state.lastIdeaTitle || text;
-  $("#gptPrompt").value =
-`YouTubeのゲーム実況サムネイル用の背景画像を1枚生成してください。
+/* いま伸びてる動画から参考サムネを選ぶ:
+   同じ企画タイプ > 同じゲーム を優先し、伸び速度順で最大6件 */
+function referenceVideos() {
+  const title = $("#thumbTitle").value;
+  const pids = new Set(detectPatterns(title).map(p => p.id));
+  const game = ($("#gameInput")?.value || "").trim();
+  const gameRe = GAME_CHIPS.find(c => c.match && (c.label === game || c.match.test(title)))?.match;
 
-・ゲーム: ${game}
-・動画の内容: ${title}
-・横長16:9（1280×720）
-・画像の中に文字は一切入れないでください（後から「${text}」という文字を自分で載せるため、中央に余白を残してください）
-・ゲーム実況のサムネらしい、派手で目を引く構図
-・彩度高め、ドラマチックな照明、驚きや緊張感が伝わる雰囲気`;
+  const pool = state.videos.filter(v => v.thumb && !v.isShort);
+  return pool
+    .map(v => {
+      const patMatch = detectPatterns(v.title).some(p => pids.has(p.id)) ? 2 : 0;
+      const gameMatch = gameRe && gameRe.test(v.title) ? 1 : 0;
+      return { v, score: patMatch + gameMatch, vpd: metricsOf(v).vpd };
+    })
+    .sort((a, b) => (b.score - a.score) || (b.vpd - a.vpd))
+    .slice(0, 6)
+    .map(x => x.v);
+}
+
+function renderRefThumbs() {
+  const box = $("#refThumbs");
+  const refs = referenceVideos();
+  if (!refs.length) {
+    box.innerHTML = `<p class="hint">参考サムネは実データから表示されます。⚙️設定でAPIキーを入れてランキングを読み込むと、いま伸びてる動画の本物のサムネがここに並びます。</p>`;
+    return;
+  }
+  box.innerHTML = refs.map(v => {
+    const m = metricsOf(v);
+    return `<a class="ref-item" href="https://www.youtube.com/watch?v=${escapeHtml(v.id)}" target="_blank" rel="noopener" title="${escapeHtml(v.title)}">
+      <img src="${escapeHtml(v.thumb)}" alt="" loading="lazy">
+      <span class="ref-meta">⚡${fmt(m.vpd)}/日</span>
+    </a>`;
+  }).join("");
+}
+
+function updateGptPrompt() {
+  const title = $("#thumbTitle").value.trim().replace(/\n/g, " ") || "ゲーム実況動画";
+  const game = ($("#gameInput")?.value || "").trim() || "ゲーム";
+  const p = thumbPattern();
+
+  // 判定された企画タイプを表示
+  $("#thumbPatChip").textContent = p ? `${p.emoji} ${p.name}` : "（自動判定なし・汎用デザイン）";
+
+  const direction = p ? THUMB_DIRECTIONS[p.id] : "驚きの表情と印象的なゲームシーンを組み合わせた、結末が気になる構図";
+  const refTitles = referenceVideos().slice(0, 3).map(v => `・「${v.title}」`).join("\n");
+
+  $("#gptPrompt").value =
+`あなたは登録者数百万人のゲーム実況チャンネルを手がけるサムネイルデザイナーです。
+以下の動画のための「思わずクリックしたくなるYouTubeサムネイル」を1枚、画像生成してください。
+
+■ 動画タイトル: ${title}
+■ ゲーム: ${game}${p ? `
+■ 企画タイプ: ${p.name}（${p.en}）` : ""}
+
+■ デザイン指示
+・横長16:9（1280×720）のYouTubeサムネイル
+・${direction}
+・いま実際に伸びているゲーム実況サムネの王道スタイル: 被写体を大きく、背景はゲーム画面風、彩度とコントラスト強め
+・スマホの小さな画面でも一目で内容が伝わり、目に飛び込んでくるデザイン
+・タイトルの内容に合う短い日本語のキャッチコピーを、太い縁取り文字で大きく入れてOK（入れすぎ注意、最大10文字程度）
+${refTitles ? `
+■ 参考にする伸びている動画（同系統）
+${refTitles}
+※この後に参考サムネ画像を添付したら、その構図・配色・文字の置き方の「雰囲気」に寄せてください（丸パクリはNG、あくまで参考）。` : ""}`;
 }
 
 function initGpt() {
-  updateGptPrompt();
+  $("#thumbTitle").addEventListener("input", () => { updateGptPrompt(); renderRefThumbs(); });
   $("#gptCopyBtn").addEventListener("click", () => copyText($("#gptPrompt").value, $("#gptCopyBtn")));
   $("#gptOpenBtn").addEventListener("click", () => {
     window.open("https://chatgpt.com/?q=" + encodeURIComponent($("#gptPrompt").value), "_blank");
   });
-}
-
-function initThumb() {
-  $("#styleSel").innerHTML = THUMB_STYLES.map((s, i) => `<option value="${i}">${s.name}</option>`).join("");
-  $("#bgSel").innerHTML = THUMB_BGS.map((b, i) => `<option value="${i}">${b.name}</option>`).join("");
-
-  $("#thumbText").addEventListener("input", () => { drawThumb(); updateGptPrompt(); });
-  $("#styleSel").addEventListener("change", e => { tc.styleIdx = +e.target.value; drawThumb(); });
-  $("#bgSel").addEventListener("change", e => { tc.bgIdx = +e.target.value; tc.img = null; $("#bgFile").value = ""; drawThumb(); });
-  $("#sizeRange").addEventListener("input", e => { tc.size = +e.target.value; $("#sizeVal").textContent = tc.size; drawThumb(); });
-  $("#posRange").addEventListener("input", e => { tc.pos = +e.target.value; drawThumb(); });
-
-  $("#bgFile").addEventListener("change", e => {
-    const file = e.target.files[0];
-    if (!file) return;
-    const img = new Image();
-    img.onload = () => { tc.img = img; drawThumb(); };
-    img.src = URL.createObjectURL(file);
-  });
-
-  $("#dlBtn").addEventListener("click", () => {
-    const a = document.createElement("a");
-    a.download = "thumbnail.png";
-    a.href = $("#thumbCanvas").toDataURL("image/png");
-    a.click();
-  });
-
-  drawThumb();
+  updateGptPrompt();
 }
 
 /* ====== 設定 ====== */
@@ -658,7 +632,7 @@ function switchTab(name) {
   $$(".tab").forEach(t => t.classList.toggle("active", t.dataset.tab === name));
   $$(".panel").forEach(p => p.classList.toggle("active", p.id === "panel-" + name));
   window.scrollTo(0, 0);
-  if (name === "thumb") { drawThumb(); updateGptPrompt(); }
+  if (name === "thumb") { updateGptPrompt(); renderRefThumbs(); }
 }
 
 /* ====== ゲーム別チップ ====== */
@@ -753,7 +727,6 @@ function init() {
   renderIdeas();
 
   renderGameChips();
-  initThumb();
   initGpt();
   initSettings();
   loadVideos();

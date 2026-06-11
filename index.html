@@ -98,40 +98,27 @@
       <div id="ideaList" class="idea-list"></div>
     </section>
 
-    <!-- ============ サムネ作成 ============ -->
+    <!-- ============ サムネ生成 ============ -->
     <section class="panel" id="panel-thumb">
-      <div class="section-head"><span>🖼️ サムネ作成</span></div>
+      <div class="section-head"><span>🖼️ サムネ生成</span></div>
 
-      <div class="canvas-wrap">
-        <canvas id="thumbCanvas" width="1280" height="720"></canvas>
+      <div class="neu-card">
+        <label class="block-label">動画タイトル（💡企画生成から送るか、直接入力）
+          <textarea id="thumbTitle" rows="2">【マイクラ】100日間サバイバル生活した結果…</textarea>
+        </label>
+        <div class="dpat-row">判定された企画タイプ：<span id="thumbPatChip" class="ptag static">—</span></div>
       </div>
 
-      <div class="neu-card thumb-controls">
-        <label>サムネ文字（改行で複数行）
-          <textarea id="thumbText" rows="3">100日後…</textarea>
-        </label>
-        <label>文字スタイル
-          <select id="styleSel"></select>
-        </label>
-        <label>背景
-          <select id="bgSel"></select>
-        </label>
-        <label>背景画像（ゲーム画面・ChatGPT生成画像など）
-          <input type="file" id="bgFile" accept="image/*">
-        </label>
-        <label>文字サイズ：<span id="sizeVal">150</span>px
-          <input type="range" id="sizeRange" min="60" max="240" value="150">
-        </label>
-        <label>文字の縦位置
-          <input type="range" id="posRange" min="10" max="90" value="50">
-        </label>
-        <button id="dlBtn" class="primary">⬇ PNGでダウンロード（1280×720）</button>
+      <div class="neu-card">
+        <h3>📌 参考サムネ（いま伸びてる同系統の動画）</h3>
+        <p class="hint">タップでYouTubeを開けます。<b>画像を長押し（PCは右クリック）で保存して、ChatGPTにプロンプトと一緒に添付</b>すると、本物の伸びてるサムネに寄せた仕上がりになります。</p>
+        <div id="refThumbs" class="ref-grid"></div>
       </div>
 
       <div class="neu-card chatgpt-card">
-        <h3>🤖 ChatGPTで背景画像を生成</h3>
-        <p class="hint">①下のプロンプトでChatGPTに背景画像を作ってもらう → ②画像を保存 → ③上の「背景画像」で読み込んで文字入れ → ④PNGダウンロード。プロンプトはサムネ文字・ゲーム名から自動で作られます。</p>
-        <textarea id="gptPrompt" rows="7"></textarea>
+        <h3>🤖 ChatGPTでサムネを生成</h3>
+        <p class="hint">① プロンプトをコピーしてChatGPTに貼る（「ChatGPTで開く」なら自動入力）→ ② 上の参考サムネ画像も一緒に添付 → ③ 生成された画像を保存すればサムネ完成。</p>
+        <textarea id="gptPrompt" rows="11"></textarea>
         <div class="btn-row">
           <button id="gptCopyBtn">📋 プロンプトをコピー</button>
           <button id="gptOpenBtn" class="primary">🚀 ChatGPTで開く</button>

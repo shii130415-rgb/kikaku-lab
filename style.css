@@ -327,30 +327,37 @@ input[type="file"] { font-size: 0.8rem; }
 .icard-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
 .ieasiness { font-size: 0.72rem; color: #d29a22; font-weight: bold; }
 .ititle { font-weight: bold; font-size: 0.98rem; line-height: 1.5; }
-.ithumb-preview {
-  font-size: 1.45rem;
-  font-weight: 900;
-  text-align: center;
-  padding: 20px 10px;
-  border-radius: 16px;
-  background: linear-gradient(135deg, #3d0000, #a31621);
-  color: #ffe600;
-  text-shadow: 2px 2px 0 #000, -2px 2px 0 #000, 2px -2px 0 #000, -2px -2px 0 #000;
-  letter-spacing: 0.05em;
-  box-shadow: var(--sh-out-sm);
-}
 .icard .btn-row button { font-size: 0.8rem; padding: 8px 12px; }
 
-/* ====== サムネ作成 ====== */
-.canvas-wrap { margin-bottom: 16px; }
-#thumbCanvas {
-  width: 100%;
-  border-radius: 20px;
-  box-shadow: var(--sh-out);
-  display: block;
+/* ====== サムネ生成 ====== */
+.block-label { display: flex; flex-direction: column; gap: 5px; font-size: 0.82rem; color: var(--muted); }
+.block-label textarea { width: 100%; }
+.dpat-row { font-size: 0.82rem; color: var(--muted); margin-top: 10px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ref-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 10px;
+  margin-top: 10px;
 }
-.thumb-controls { display: flex; flex-direction: column; gap: 12px; }
-.thumb-controls label { display: flex; flex-direction: column; gap: 5px; font-size: 0.82rem; color: var(--muted); }
+.ref-item {
+  position: relative;
+  display: block;
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: var(--sh-out-sm);
+  aspect-ratio: 16 / 9;
+}
+.ref-item img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ref-meta {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  background: rgba(20, 20, 30, 0.75);
+  color: #fff;
+  font-size: 0.66rem;
+  padding: 2px 8px;
+  border-radius: 99px;
+}
 .chatgpt-card textarea { width: 100%; font-size: 0.82rem; line-height: 1.5; }
 
 /* ====== 設定 ====== */

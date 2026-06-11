@@ -1,6 +1,6 @@
 "use strict";
 
-const CACHE = "kikaku-lab-v1";
+const CACHE = "kikaku-lab-v2";
 const CORE = ["./", "index.html", "style.css", "app.js", "data.js", "manifest.json"];
 
 self.addEventListener("install", e => {
